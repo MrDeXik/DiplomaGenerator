@@ -18,6 +18,9 @@ function draw() {
   const anchors = {left: "start", center: "middle", right: "end"};
   for (const [name, node] of nodes) {
     const f = fields()[name];
+    if (name === "Placement") {
+      node.textContent = f.number_only ? sample[name].split(".")[0].trim() : sample[name];
+    }
     node.setAttribute("x", f.x);
     node.setAttribute("y", f.y);
     node.setAttribute("text-anchor", anchors[f.align]);
@@ -34,6 +37,8 @@ function controls() {
   const f = fields()[field()];
   for (const key of ["x", "y", "size", "align"]) $(key).value = f[key];
   $("visible").checked = f.visible;
+  $("placementOptions").hidden = field() !== "Placement";
+  $("numberOnly").checked = fields().Placement.number_only;
   draw();
 }
 
@@ -88,6 +93,11 @@ for (const key of ["align", "visible"]) {
     markEdited();
   };
 }
+$("numberOnly").onchange = () => {
+  fields().Placement.number_only = $("numberOnly").checked;
+  draw();
+  markEdited();
+};
 $("field").onchange = controls;
 $("preset").onchange = controls;
 

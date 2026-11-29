@@ -26,7 +26,10 @@ def draw_page(canvas, row, layout, preset):
             canvas.setFont("DiplomaBold", style["size"])
             draw = {"center": canvas.drawCentredString, "left": canvas.drawString,
                     "right": canvas.drawRightString}[style["align"]]
-            draw(style["x"] * mm, (layout["page"]["height_mm"] - style["y"]) * mm, str(row[field]))
+            text = str(row[field])
+            if field == "Placement" and style.get("number_only", False):
+                text = text.strip().split(".", 1)[0].strip()
+            draw(style["x"] * mm, (layout["page"]["height_mm"] - style["y"]) * mm, text)
     canvas.showPage()
 
 

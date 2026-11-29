@@ -22,6 +22,7 @@ The editor and PDFs use arialbd.ttf if you supply it beside main.py. Otherwise t
 
 2. Your browser opens a local address. If necessary, copy the URL printed in the terminal. Keep the terminal running while editing. The first visible PDF page supplies the guide, dimensions and orientation, including PDF page rotation. Other pages are ignored.
 3. Choose **Standard** or **Winner only**. Drag the sample text or select a field and enter its coordinates. X is the alignment anchor in millimeters from the left edge. Y is the text baseline in millimeters from the top. Change font size in points, alignment or visibility for each field. Select a hidden field from the dropdown to show it again. The green dot marks the selected anchor.
+   Select **Placement** and check **Print placement number only (1, 2, 3)** to print a bare rank such as **2**. The default prints **2. místo**. Each preset saves its own choice.
 4. **Download test PDF** uses the current preset and unsaved settings. **Save layout** saves both presets and paper dimensions in layout.json beside main.py. To reopen them, run the same command. Stop the editor with Ctrl+C.
 
 With no template or saved settings the original A4 positions are used. Winner only starts with the name 25 mm lower and placement hidden. If the guide size changes, anchors are mapped proportionally onto the new paper and font sizes stay in points. Restart the editor after changing the guide or font. Without a guide, a saved layout keeps its saved dimensions.

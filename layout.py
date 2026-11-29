@@ -31,6 +31,7 @@ def defaults():
                   (55, 237, 20, "left", True), (90, 257, 20, "left", True)]
         presets[preset] = {field: dict(zip(("x", "y", "size", "align", "visible"), spec))
                            for field, spec in zip(FIELDS, values)}
+        presets[preset]["Placement"]["number_only"] = False
     return {"page": {"width_mm": 210, "height_mm": 297}, "presets": presets}
 
 
@@ -47,6 +48,8 @@ def validate(layout):
         for preset in PRESETS:
             for field in FIELDS:
                 item = layout["presets"][preset][field]
+                if field == "Placement" and type(item.setdefault("number_only", False)) is not bool:
+                    raise ValueError(f"Invalid placement format for {preset}.")
                 if not (number(item["x"]) and 0 <= item["x"] <= w and
                         number(item["y"]) and 0 <= item["y"] <= h and
                         number(item["size"]) and 0 < item["size"] <= 1000 and
