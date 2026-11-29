@@ -1,15 +1,19 @@
 from data_parser import parse_data
 from printer import print_diplomas
+import argparse
 import sys
-from pathlib import Path
+from layout import BASE as BASE_DIR, load_layout
 
 if __name__ == "__main__":
-    if getattr(sys, "frozen", False):
-        # If it's an .exe, use the folder where the .exe file actually lives
-        BASE_DIR = Path(sys.executable).parent
-    else:
-        # If it's a normal script, use the script's folder
-        BASE_DIR = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser(description="Generate judo diplomas or edit their layout.")
+    parser.add_argument("--edit-layout", action="store_true", help="open the local layout editor")
+    if parser.parse_args().edit_layout:
+        from editor import run
+        try:
+            run()
+        except Exception as exc:
+            sys.exit(f"Could not open layout editor: {exc}")
+        sys.exit(0)
 
     source_file = BASE_DIR / "export.xlsx"
     output_dir = BASE_DIR / "output"
@@ -30,15 +34,16 @@ if __name__ == "__main__":
     mode = input("Enter your choice (1 or 2): ").strip()
 
     try:
+        layout, _ = load_layout()
         if mode not in ["1", "2"]:
             raise ValueError("Invalid mode selected. Please choose either 1 or 2.")
 
         if mode == "1":
-            print_diplomas(df[df["Placement"] == "1. místo"], output_file=f"{output_dir}/print_names_first.pdf", printCombined=False, firstPlaceOnly=True)
-            print_diplomas(df[df["Placement"] != "1. místo"], output_file=f"{output_dir}/print_names_rest.pdf", printCombined=False, firstPlaceOnly=False)
+            print_diplomas(df[df["Placement"] == "1. místo"], output_file=f"{output_dir}/print_names_first.pdf", printCombined=False, firstPlaceOnly=True, layout=layout)
+            print_diplomas(df[df["Placement"] != "1. místo"], output_file=f"{output_dir}/print_names_rest.pdf", printCombined=False, firstPlaceOnly=False, layout=layout)
             print("Success: Generated separate PDF files!")
         elif mode == "2":
-            print_diplomas(df, output_file=f"{output_dir}/print_names.pdf", printCombined=True)
+            print_diplomas(df, output_file=f"{output_dir}/print_names.pdf", printCombined=True, layout=layout)
             print("Success: Generated single combined PDF file!")
     except Exception as e:
         print(f"Error occurred while printing data: {e}")

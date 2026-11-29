@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diploma layout editor</title><link rel="stylesheet" href="/editor.css"><script src="/editor.js" defer></script></head>
+<body><header><h1>Diploma layout editor</h1><div class="actions"><button id="test">Download test PDF</button><button class="primary" id="save">Save layout</button></div></header>
+<main><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
+<div class="desk"><svg xmlns="http://www.w3.org/2000/svg" id="sheet" aria-label="Diploma preview with draggable sample text">
+<image id="guide" preserveAspectRatio="none"/><g id="texts"></g></svg></div>
+<p id="guideNote"></p></section>
+<aside><h2>Layout settings</h2><label>Preset<select id="preset"><option>Standard</option><option>Winner only</option></select></label>
+<hr><label>Field<select id="field"></select></label>
+<label class="check"><input type="checkbox" id="visible"> Show on diploma</label>
+<div class="pair"><label>X from left (mm)<input type="number" id="x" min="0" step="any"></label>
+<label>Y from top (mm)<input type="number" id="y" min="0" step="any"></label></div>
+<label>Font size (pt)<input type="number" id="size" min="0.01" max="1000" step="any"></label>
+<label>Alignment<select id="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+<p>Drag text on the page or enter its position. Y sets the text baseline.</p>
+<div role="status" aria-live="polite" id="status">Opening layout…</div></aside></main></body></html>
