@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diploma Generator</title><link rel="stylesheet" href="/editor.css"><script src="/editor.js" defer></script></head>
-<body><header><h1>Diploma Generator</h1><div class="actions"><button id="test">Download test PDF</button><button class="primary" id="save">Save layout</button></div></header>
+<body><header><h1>Diploma Generator</h1><div class="actions"><button id="test">Download test PDF</button><button class="primary" id="save">Save layout</button><button id="quit">Quit application</button></div></header>
 <nav aria-label="Workspace"><a href="#layout">Layout</a><a href="#batch">Batch export</a></nav><main id="layout"><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
 <div class="desk"><svg xmlns="http://www.w3.org/2000/svg" id="sheet" aria-label="Diploma preview with draggable sample text">
 <image id="guide" preserveAspectRatio="none"/><g id="texts"></g></svg></div>
 <p id="guideNote"></p><label>Choose template PDF<input type="file" id="templateFile" accept=".pdf,application/pdf"></label></section>
 <aside><h2>Layout settings</h2><label>Preset<select id="preset"><option>Standard</option><option>Winner only</option></select></label>
+<label class="check"><input type="checkbox" id="includeDate"> Include date on all diplomas</label>
+<div id="dateOptions" hidden><label>Tournament date<input id="eventDate" type="date" max="9999-12-31"></label><button type="button" id="today">Use today</button></div>
 <hr><label>Field<select id="field"></select></label>
-<label class="check"><input type="checkbox" id="visible"> Show on diploma</label>
-<div id="placementOptions" hidden><label class="check"><input type="checkbox" id="numberOnly"> Print placement number only (1, 2, 3)</label></div>
+<div id="fieldVisibility"><label class="check"><input type="checkbox" id="visible"> Show on diploma</label></div>
+<div id="placementOptions" hidden><label class="check"><input type="checkbox" id="numberOnly"> Omit “místo” (1., 2., 3.)</label></div>
 <div class="pair"><label>X from left (mm)<input type="number" id="x" min="0" step="any"></label>
 <label>Y from top (mm)<input type="number" id="y" min="0" step="any"></label></div>
 <label>Font size (pt)<input type="number" id="size" min="0.01" max="1000" step="any"></label>

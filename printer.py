@@ -9,7 +9,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from layout import BASE, FIELDS, SAMPLE, font_path, load_layout
+from layout import BASE, FIELDS, SAMPLE, diploma_date, font_path, load_layout
 
 
 def new_canvas(destination, layout, title):
@@ -27,9 +27,9 @@ def draw_page(canvas, row, layout, preset):
             canvas.setFont("DiplomaBold", style["size"])
             draw = {"center": canvas.drawCentredString, "left": canvas.drawString,
                     "right": canvas.drawRightString}[style["align"]]
-            text = str(row[field])
+            text = diploma_date(layout) if field == "Date" else str(row[field])
             if field == "Placement" and style.get("number_only", False):
-                text = text.strip().split(".", 1)[0].strip()
+                text = text.strip().split(".", 1)[0].strip() + "."
             draw(style["x"] * mm, (layout["page"]["height_mm"] - style["y"]) * mm, text)
     canvas.showPage()
 

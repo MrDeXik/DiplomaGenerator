@@ -79,6 +79,10 @@ def run():
                 if not 0 < length <= limit:
                     raise ValueError("Invalid request length.")
                 body = self.rfile.read(length)
+                if self.path == "/quit":
+                    self.reply(200, "text/plain", b"Diploma Generator has stopped. You can close this tab.")
+                    self.server.shutdown()
+                    return
                 if self.path == "/template":
                     with TemporaryDirectory(dir=BASE) as directory:
                         candidate = Path(directory) / "guide.pdf"
@@ -117,7 +121,12 @@ def run():
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Layout editor: {url}\nPress Ctrl+C here to stop.", flush=True)
-        webbrowser.open(url)
+        if not webbrowser.open(url):
+            import sys
+            if sys.platform == "win32":
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, f"Open this address in your browser:\n{url}",
+                                                "Diploma Generator", 0x40)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

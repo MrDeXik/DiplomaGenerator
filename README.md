@@ -2,7 +2,17 @@
 
 Generate text-only diplomas from a Czech Judo Portal results export. The browser editor lets you position the text over a scan or PDF of your preprinted paper. All processing runs on your computer.
 
-## Install
+## Windows portable edition (64-bit)
+
+Extract the complete ZIP into a writable folder such as Documents. Open **DiplomaGenerator.exe** inside the extracted folder. It starts the local server and opens your default browser. The runtime folder contains Python and the dependencies. Keep it with the executable and assets folder.
+
+Use **Choose template PDF** to set up your paper, **Save layout** to retain both presets, and **Batch export** to generate diplomas. **Quit application** stops the local server. Closing the browser tab alone leaves the server running. The current session URL and startup diagnostics are in DiplomaGenerator.log beside the executable.
+
+To reuse your previous setup, close the old application, then copy layout.json and diploma_template.pdf into the new folder. Copy printed_categories.json if you are continuing the same tournament. The optional arialbd.ttf also goes beside the executable. Keep your working folder when moving the application to another computer.
+
+The executable is a small native Windows launcher. It starts the bundled CPython 3.12 runtime and the same Python app used by the terminal workflow. The launcher source is in windows/launcher.c. For the terminal batch mode on Windows, you can also run `runtime\python.exe main.py` from this folder.
+
+## Install from Python source
 
 Extract the entire ZIP, keeping the assets folder beside main.py. Open a terminal in the project folder. Use Python 3.10 or newer.
 
@@ -22,7 +32,8 @@ The editor and PDFs use arialbd.ttf if you supply it beside main.py. Otherwise t
 
 2. Your browser opens a local address. If necessary, copy the URL printed in the terminal. Keep the terminal running. Use **Choose template PDF** to replace the project guide, or place diploma_template.pdf beside main.py. Save pending edits before changing paper. The first visible PDF page supplies the guide, dimensions and orientation, including PDF page rotation. Other pages are ignored.
 3. Choose **Standard** or **Winner only**. Drag the sample text or select a field and enter its coordinates. X is the alignment anchor in millimeters from the left edge. Y is the text baseline in millimeters from the top. Change font size in points, alignment or visibility for each field. Select a hidden field from the dropdown to show it again. The green dot marks the selected anchor.
-   Select **Placement** and check **Print placement number only (1, 2, 3)** to print a bare rank such as **2**. The default prints **2. místo**. Each preset saves its own choice.
+   Select **Placement** and check **Omit “místo” (1., 2., 3.)** to print a rank such as **2.**. The default prints **2. místo**. Each preset saves its own choice.
+   Check **Include date on all diplomas** to print the tournament date in both presets. The calendar defaults to today. Choose another day to fix the tournament date, or click **Use today** for the current date at print time. Select **Date** to position and style it separately in each preset. Dates print in Czech numeric form, for example **7. 3. 2027**.
 4. **Download test PDF** uses the current preset and unsaved settings. **Save layout** saves both presets and paper dimensions in layout.json beside main.py. To reopen them, run the same command. Stop the editor with Ctrl+C.
 
 With no template or saved settings the original A4 positions are used. Winner only starts with the name 25 mm lower and placement hidden. If the guide size changes, anchors are mapped proportionally onto the new paper and font sizes stay in points. Restart the editor after changing the guide or font. Without a guide, a saved layout keeps its saved dimensions.

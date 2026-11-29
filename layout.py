@@ -3,6 +3,7 @@ import json
 import math
 import os
 import sys
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -12,9 +13,19 @@ from reportlab.lib.units import mm
 BASE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 SETTINGS = BASE / "layout.json"
 TEMPLATE = BASE / "diploma_template.pdf"
-FIELDS = ("Name", "Placement", "Age category", "Weight category")
+FIELDS = ("Name", "Placement", "Age category", "Weight category", "Date")
 PRESETS = ("Standard", "Winner only")
-SAMPLE = dict(zip(FIELDS, ("Kateřina Eliška Dvořáková", "1. místo", "Starší žákyně", "−52 kg")))
+SAMPLE = dict(zip(FIELDS, ("Kateřina Eliška Dvořáková", "1. místo", "Starší žákyně", "−52 kg", "")))
+
+
+def diploma_date(layout):
+    value = layout.get("event_date")
+    picked = date.fromisoformat(value) if value else date.today()
+    return f"{picked.day}. {picked.month}. {picked.year}"
+
+
+def date_field(width, height):
+    return {"x": width / 2, "y": height * 0.94, "size": 16, "align": "center", "visible": False}
 
 
 def font_path():
@@ -31,8 +42,9 @@ def defaults():
                   (55, 237, 20, "left", True), (90, 257, 20, "left", True)]
         presets[preset] = {field: dict(zip(("x", "y", "size", "align", "visible"), spec))
                            for field, spec in zip(FIELDS, values)}
+        presets[preset]["Date"] = date_field(210, 297)
         presets[preset]["Placement"]["number_only"] = False
-    return {"page": {"width_mm": 210, "height_mm": 297}, "presets": presets}
+    return {"event_date": None, "page": {"width_mm": 210, "height_mm": 297}, "presets": presets}
 
 
 def number(value):
@@ -45,7 +57,11 @@ def validate(layout):
         w, h = page["width_mm"], page["height_mm"]
         if not all(number(v) and v > 0 for v in (w, h)):
             raise ValueError("Page dimensions must be positive.")
+        value = layout.setdefault("event_date", None)
+        if value is not None and (not isinstance(value, str) or date.fromisoformat(value).isoformat() != value):
+            raise ValueError("Choose a valid calendar date.")
         for preset in PRESETS:
+            layout["presets"][preset].setdefault("Date", date_field(w, h))
             for field in FIELDS:
                 item = layout["presets"][preset][field]
                 if field == "Placement" and type(item.setdefault("number_only", False)) is not bool:

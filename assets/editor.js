@@ -14,12 +14,22 @@ function markEdited() {
   status("Unsaved changes");
 }
 
+function todayISO() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")].join("-");
+}
+
 function draw() {
   const anchors = {left: "start", center: "middle", right: "end"};
   for (const [name, node] of nodes) {
     const f = fields()[name];
     if (name === "Placement") {
-      node.textContent = f.number_only ? sample[name].split(".")[0].trim() : sample[name];
+      node.textContent = f.number_only ? sample[name].split(".")[0].trim() + "." : sample[name];
+    }
+    if (name === "Date") {
+      const [year, month, day] = (layout.event_date || todayISO()).split("-");
+      node.textContent = Number(day) + ". " + Number(month) + ". " + year;
     }
     node.setAttribute("x", f.x);
     node.setAttribute("y", f.y);
@@ -37,6 +47,10 @@ function controls() {
   const f = fields()[field()];
   for (const key of ["x", "y", "size", "align"]) $(key).value = f[key];
   $("visible").checked = f.visible;
+  $("fieldVisibility").hidden = field() === "Date";
+  $("includeDate").checked = fields().Date.visible;
+  $("dateOptions").hidden = !fields().Date.visible;
+  $("eventDate").value = layout.event_date || todayISO();
   $("placementOptions").hidden = field() !== "Placement";
   $("numberOnly").checked = fields().Placement.number_only;
   draw();
@@ -93,6 +107,28 @@ for (const key of ["align", "visible"]) {
     markEdited();
   };
 }
+$("includeDate").onchange = () => {
+  const enabled = $("includeDate").checked;
+  for (const settings of Object.values(layout.presets)) settings.Date.visible = enabled;
+  if (enabled) $("field").value = "Date";
+  controls();
+  markEdited();
+};
+$("eventDate").onchange = () => {
+  if (!$("eventDate").validity.valid) {
+    $("eventDate").reportValidity();
+    controls();
+    return;
+  }
+  layout.event_date = $("eventDate").value || null;
+  controls();
+  markEdited();
+};
+$("today").onclick = () => {
+  layout.event_date = null;
+  controls();
+  markEdited();
+};
 $("numberOnly").onchange = () => {
   fields().Placement.number_only = $("numberOnly").checked;
   draw();
@@ -252,3 +288,14 @@ function showPrevious(names) {
   $("previous").replaceChildren(...names.map(name => pdfLinks(name, name)));
   if (!names.length) $("previous").textContent = "No PDFs generated yet.";
 }
+
+$("quit").onclick = async () => {
+  if (dirty && !window.confirm("Quit Diploma Generator and discard unsaved layout edits?")) return;
+  try {
+    const result = await post("/quit", "{}");
+    dirty = false;
+    const message = document.createElement("h1");
+    message.textContent = await result.text();
+    document.body.replaceChildren(message);
+  } catch (err) { status(err.message); }
+};
