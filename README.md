@@ -4,7 +4,7 @@ Generate text-only diplomas from a Czech Judo Portal results export. The browser
 
 ## Windows shortcuts and portable build
 
-Install 64-bit Python 3.12 for Windows with the `py` launcher. Extract this source ZIP into your repository root. The three command files work from a double-click or from Command Prompt.
+Use an x64 Python installation on Windows. Setup reuses a working project environment. When creating one, it tries Python 3.13 first, then the default Python 3 from the Windows launcher, then the `python` command on PATH. Extract this source ZIP into your repository root. The three command files work from a double-click or from Command Prompt.
 
 | Script | Purpose |
 | --- | --- |
