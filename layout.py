@@ -2,7 +2,6 @@
 import json
 import math
 import os
-import sys
 from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,7 +9,7 @@ from tempfile import NamedTemporaryFile
 import pymupdf
 from reportlab.lib.units import mm
 
-BASE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+BASE = Path(__file__).resolve().parent
 SETTINGS = BASE / "layout.json"
 TEMPLATE = BASE / "diploma_template.pdf"
 FIELDS = ("Name", "Placement", "Age category", "Weight category", "Date")
