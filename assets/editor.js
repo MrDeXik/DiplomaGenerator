@@ -162,6 +162,93 @@ async function openLayout() {
     marker.setAttribute(attr, value);
   $("sheet").append(marker);
   controls();
+  showPrevious(data.outputs || []);
+  $("generate").disabled = false;
   status("Layout ready");
 }
 openLayout().catch(err => status(err.message));
+
+async function post(path, body) {
+  const res = await fetch(path, {method: "POST", headers: {"X-Diploma-Editor": "1"}, body});
+  if (!res.ok) throw new Error(await res.text() || "Request failed");
+  return res;
+}
+
+$("templateFile").onchange = async () => {
+  const file = $("templateFile").files[0];
+  if (!file) return;
+  const question = "Use this PDF as the project template?" +
+    (dirty ? " Unsaved layout edits will be discarded." : "");
+  if (window.confirm(question)) {
+    $("templateFile").disabled = true;
+    try {
+      await post("/template", file);
+      dirty = false;
+      window.location.reload();
+    } catch (err) { status(err.message); }
+  }
+  $("templateFile").value = "";
+  $("templateFile").disabled = false;
+};
+
+function workbookData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("Could not read the selected workbook."));
+    reader.readAsDataURL(file);
+  });
+}
+
+$("generate").onclick = async () => {
+  $("generate").disabled = true;
+  $("resetHistory").disabled = true;
+  $("downloads").replaceChildren();
+  $("batchStatus").textContent = "Reading results and generating diplomas…";
+  try {
+    const file = $("workbook").files[0];
+    const payload = {mode: $("mode").value, layout, workbook: file ? await workbookData(file) : null};
+    const res = await post("/batch", JSON.stringify(payload));
+    const {files, rows} = await res.json();
+    const count = files.reduce((total, item) => total + item.count, 0);
+    $("batchStatus").textContent = rows === 0 ? "No medalists found in this workbook." :
+      `${rows} medalists in the workbook. ${count} new diplomas generated.`;
+    for (const item of files) {
+      $("downloads").append(pdfLinks(item.name, item.name + " (" + item.count + ")"));
+    }
+    if (files.length) {
+      const state = await (await fetch("/state")).json();
+      showPrevious(state.outputs);
+    }
+  } catch (err) { $("batchStatus").textContent = err.message; }
+  finally { $("generate").disabled = false; $("resetHistory").disabled = false; }
+};
+
+$("resetHistory").onclick = async () => {
+  if (!window.confirm("Clear all tracked categories? The next export can generate those diplomas again.")) return;
+  try {
+    const res = await post("/reset-history", "{}");
+    $("batchStatus").textContent = await res.text();
+  } catch (err) { $("batchStatus").textContent = err.message; }
+};
+
+function pdfLinks(name, label) {
+  const line = document.createElement("p");
+  line.append(label);
+  const open = document.createElement("a");
+  open.href = "/output/" + name;
+  open.target = "_blank";
+  open.rel = "noopener";
+  open.textContent = "Open / print";
+  const download = document.createElement("a");
+  download.href = open.href;
+  download.download = name;
+  download.textContent = "Download PDF";
+  line.append(open, download);
+  return line;
+}
+
+function showPrevious(names) {
+  $("previous").replaceChildren(...names.map(name => pdfLinks(name, name)));
+  if (!names.length) $("previous").textContent = "No PDFs generated yet.";
+}

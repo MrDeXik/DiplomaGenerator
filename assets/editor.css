@@ -18,3 +18,9 @@ p,#paper{color:#475b59;font-size:13px}#status{color:#126759;font-weight:600}
 #texts text{font-family:Diploma;cursor:grab;touch-action:none;user-select:none;font-kerning:none;font-variant-ligatures:none}
 #texts text:active{cursor:grabbing}
 @media(max-width:760px){main{grid-template-columns:1fr;padding:14px}.desk{padding:12px}header{padding:14px}}
+
+nav{padding:10px 4vw;display:flex;gap:24px;background:white}
+a{color:#126759;font-weight:600}
+.batch{margin:0 auto 32px;width:92%;max-width:1380px;padding:22px;background:white;border:1px solid #cdd4d1;border-radius:10px}
+.batch label{max-width:580px}.batch .actions{flex-wrap:wrap}
+#downloads p{display:flex;gap:16px;flex-wrap:wrap;align-items:center}

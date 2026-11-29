@@ -61,11 +61,11 @@ def validate(layout):
     return layout
 
 
-def load_layout(preview=False):
+def load_layout(preview=False, template=TEMPLATE):
     layout = validate(json.loads(SETTINGS.read_text("utf-8"))) if SETTINGS.exists() else defaults()
     guide = None
-    if TEMPLATE.exists():
-        with pymupdf.open(TEMPLATE) as doc:
+    if template.exists():
+        with pymupdf.open(template) as doc:
             page = doc[0]
             w, h = page.rect.width / mm, page.rect.height / mm
             if preview:

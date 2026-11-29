@@ -1,12 +1,12 @@
 from data_parser import parse_data
-from printer import print_diplomas
+from printer import export_batch
 import argparse
 import sys
 from layout import BASE as BASE_DIR, load_layout
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate judo diplomas or edit their layout.")
-    parser.add_argument("--edit-layout", action="store_true", help="open the local layout editor")
+    parser.add_argument("--edit-layout", "--gui", action="store_true", help="open the local layout editor")
     if parser.parse_args().edit_layout:
         from editor import run
         try:
@@ -38,13 +38,11 @@ if __name__ == "__main__":
         if mode not in ["1", "2"]:
             raise ValueError("Invalid mode selected. Please choose either 1 or 2.")
 
-        if mode == "1":
-            print_diplomas(df[df["Placement"] == "1. místo"], output_file=f"{output_dir}/print_names_first.pdf", printCombined=False, firstPlaceOnly=True, layout=layout)
-            print_diplomas(df[df["Placement"] != "1. místo"], output_file=f"{output_dir}/print_names_rest.pdf", printCombined=False, firstPlaceOnly=False, layout=layout)
-            print("Success: Generated separate PDF files!")
-        elif mode == "2":
-            print_diplomas(df, output_file=f"{output_dir}/print_names.pdf", printCombined=True, layout=layout)
-            print("Success: Generated single combined PDF file!")
+        files = export_batch(df, {"1": "split", "2": "combined"}[mode], layout)
+        for item in files:
+            print(f"Generated {output_dir / item['name']} ({item['count']} diplomas).")
+        if not files:
+            print("No new diplomas to generate.")
     except Exception as e:
         print(f"Error occurred while printing data: {e}")
         input("Press Enter to exit...")

@@ -1,5 +1,6 @@
 """Create text-only PDFs. Template graphics never enter this renderer."""
 import json
+from tempfile import TemporaryDirectory, NamedTemporaryFile
 from io import BytesIO
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from layout import FIELDS, SAMPLE, font_path, load_layout
+from layout import BASE, FIELDS, SAMPLE, font_path, load_layout
 
 
 def new_canvas(destination, layout, title):
@@ -41,11 +42,11 @@ def test_pdf(layout, preset):
     return output.getvalue()
 
 
-def print_diplomas(dataframe, output_file, printCombined=True, firstPlaceOnly=False, layout=None):
-    if layout is None:
-        layout, _ = load_layout()
-    tracking = Path("printed_categories.json")
-    printed = set(json.loads(tracking.read_text("utf-8"))) if tracking.exists() else set()
+TRACKING = Path("printed_categories.json")
+OUTPUTS = ("print_names.pdf", "print_names_first.pdf", "print_names_rest.pdf")
+
+
+def render_group(dataframe, output_file, printCombined, firstPlaceOnly, layout, printed):
     preset = "Winner only" if firstPlaceOnly else "Standard"
     title = "All Competitors" if printCombined else ("Winners" if firstPlaceOnly else "Second Place and Third Place")
     canvas = new_canvas(str(output_file), layout, title)
@@ -60,5 +61,37 @@ def print_diplomas(dataframe, output_file, printCombined=True, firstPlaceOnly=Fa
             count += 1
         printed.add(key)
     canvas.save()
-    tracking.write_text(json.dumps(sorted(printed), ensure_ascii=False, indent=4), "utf-8")
-    print(f"Successfully generated {output_file} with {count} names!")
+    return count
+
+
+def export_batch(dataframe, mode, layout):
+    if mode == "combined":
+        groups = [(OUTPUTS[0], dataframe, True, False)]
+    elif mode == "split":
+        first = dataframe["Placement"] == "1. místo"
+        groups = [(OUTPUTS[1], dataframe[first], False, True),
+                  (OUTPUTS[2], dataframe[~first], False, False)]
+    else:
+        raise ValueError("Choose combined or split output.")
+
+    printed = set(json.loads(TRACKING.read_text("utf-8"))) if TRACKING.exists() else set()
+    output = BASE / "output"
+    output.mkdir(exist_ok=True)
+    files = []
+    with TemporaryDirectory(dir=output) as directory:
+        stage = Path(directory)
+        for name, rows, combined, winner in groups:
+            count = render_group(rows, stage / name, combined, winner, layout, printed)
+            if count:
+                files.append({"name": name, "count": count})
+        for item in files:
+            (stage / item["name"]).replace(output / item["name"])
+    if files:
+        with NamedTemporaryFile(dir=TRACKING.parent, delete=False, mode="w", encoding="utf-8") as out:
+            temp = Path(out.name)
+        try:
+            temp.write_text(json.dumps(sorted(printed), ensure_ascii=False, indent=4), "utf-8")
+            temp.replace(TRACKING)
+        finally:
+            temp.unlink(missing_ok=True)
+    return files
