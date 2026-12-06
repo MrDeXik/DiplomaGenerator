@@ -12,7 +12,7 @@ from threading import Lock
 from data_parser import parse_data
 from layout import TEMPLATE, BASE, PRESETS, SAMPLE, font_path, load_layout, save_layout, validate
 from pdf_history import OUTPUTS, archived_pdf, history_page
-from printer import TRACKING, export_batch, test_pdf
+from printer import printed_categories, remove_category, recreate_category, TRACKING, export_batch, test_pdf
 
 
 def run():
@@ -47,11 +47,14 @@ def run():
             files = {"/": ("text/html; charset=utf-8", assets / "editor.html"),
                      "/editor.css": ("text/css", assets / "editor.css"),
                      "/history.css": ("text/css", assets / "history.css"),
+                     "/categories.js": ("text/javascript", assets / "categories.js"),
                      "/editor.js": ("text/javascript", assets / "editor.js"),
                      "/font.ttf": ("font/ttf", font_path())}
             if self.path in files:
                 mime, path = files[self.path]
                 self.reply(200, mime, path.read_bytes())
+            elif self.path == "/categories":
+                self.reply(200, "application/json", json.dumps(printed_categories()).encode())
             elif self.path == "/history":
                 self.reply(200, "text/html; charset=utf-8", history_page(output))
             elif re.fullmatch(r"/history/[1-9][0-9]{0,17}", self.path):
@@ -87,7 +90,7 @@ def run():
             nonlocal layout, guide, page_size
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                limit = 90_000_000 if self.path in ("/batch", "/template") else 65536
+                limit = 90_000_000 if self.path in ("/batch", "/template", "/category/recreate") else 65536
                 if not 0 < length <= limit:
                     raise ValueError("Invalid request length.")
                 body = self.rfile.read(length)
@@ -107,17 +110,27 @@ def run():
                     TRACKING.unlink(missing_ok=True)
                     return self.reply(200, "text/plain", b"Export history cleared.")
                 data = json.loads(body)
+                if self.path in ("/category/remove", "/category/recreate"):
+                    age, weight = data["category"]
+                    if (age, weight) not in printed_categories():
+                        raise ValueError("Category is no longer tracked. Refresh the list.")
+                    if self.path == "/category/remove":
+                        remove_category(age, weight)
+                        return self.reply(200, "text/plain", b"Category removed from tracking.")
                 draft = validate(data["layout"])
                 if draft["page"] != page_size:
                     raise ValueError("Page dimensions changed. Reopen the editor.")
-                if self.path == "/batch":
+                if self.path in ("/batch", "/category/recreate"):
                     source = BASE / "export.xlsx"
                     if data.get("workbook") is not None:
                         source = BytesIO(base64.b64decode(data["workbook"], validate=True))
                     elif not source.is_file():
                         raise ValueError("Choose a results workbook or put export.xlsx beside main.py.")
                     rows = parse_data(source)
-                    files = export_batch(rows, data["mode"], draft)
+                    if self.path == "/category/recreate":
+                        files = recreate_category(rows, data["mode"], draft, age, weight)
+                    else:
+                        files = export_batch(rows, data["mode"], draft)
                     self.reply(200, "application/json", json.dumps({"rows": len(rows), "files": files}).encode())
                 elif self.path == "/save":
                     save_layout(draft)

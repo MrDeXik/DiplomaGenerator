@@ -35,8 +35,8 @@ def archive(output):
 
 
 def record(db, name, count, raw, when):
-    db.execute("INSERT INTO pdfs(created,name,count,pdf) VALUES (?,?,?,?)",
-               (when.isoformat(), name, count, raw))
+    return db.execute("INSERT INTO pdfs(created,name,count,pdf) VALUES (?,?,?,?)",
+               (when.isoformat(), name, count, raw)).lastrowid
 
 
 def history_page(output):

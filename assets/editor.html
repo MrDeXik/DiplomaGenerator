@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diploma Generator</title><link rel="stylesheet" href="/editor.css"><script src="/editor.js" defer></script></head>
+<title>Diploma Generator</title><link rel="stylesheet" href="/editor.css"><script src="/editor.js" defer></script><script src="/categories.js" defer></script></head>
 <body><header><h1>Diploma Generator</h1><div class="actions"><button id="test">Download test PDF</button><button class="primary" id="save">Save layout</button><button id="quit">Quit application</button></div></header>
-<nav aria-label="Workspace"><a href="#layout">Layout</a><a href="#batch">Batch export</a></nav><main id="layout"><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
+<nav aria-label="Workspace"><a href="#layout">Layout</a><a href="#batch">Batch export</a><a href="#categories">Printed categories</a><a href="/history" target="_blank" rel="noopener">PDF history</a></nav>
+<main id="layout"><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
 <div class="desk"><svg xmlns="http://www.w3.org/2000/svg" id="sheet" aria-label="Diploma preview with draggable sample text">
 <image id="guide" preserveAspectRatio="none"/><g id="texts"></g></svg></div>
 <p id="guideNote"></p><label>Choose template PDF<input type="file" id="templateFile" accept=".pdf,application/pdf"></label></section>
@@ -23,6 +24,10 @@
 <p>Choose a Czech Judo Portal workbook, or leave this empty to use export.xlsx from the project folder.</p>
 <label>PDF output<select id="mode"><option value="combined">Combined · Standard for all medalists</option><option value="split">Split · Winner only for first place, Standard for the rest</option></select></label>
 <p>Generate with the layout currently shown in the editor. Categories already exported are skipped.</p>
-<div class="actions"><button class="primary" id="generate" disabled>Generate diplomas</button><button id="resetHistory">Clear export history…</button></div>
-<p id="batchStatus" role="status" aria-live="polite"></p><div id="downloads"></div><details><summary>Previously generated PDFs</summary><div id="previous"></div></details>
-</section></body></html>
+<div class="actions"><button class="primary" id="generate" disabled>Generate diplomas</button><button id="resetHistory">Reset printed categories…</button></div>
+<p id="batchStatus" role="status" aria-live="polite"></p><div id="downloads"></div><details><summary>Latest output files</summary><div id="previous"></div></details>
+<p><a href="/history" target="_blank" rel="noopener">View PDF history and diploma counts</a></p></section>
+<section class="batch" id="categories"><h2>Printed categories</h2>
+<p>Recreate uses the workbook, output mode and layout selected above. Removing a category makes it eligible for the next batch.</p>
+<button id="reloadCategories">Refresh categories</button><div id="categoryList"></div>
+<p role="status" id="categoryStatus"></p><div id="categoryFiles"></div></section></body></html>
