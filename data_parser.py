@@ -1,54 +1,49 @@
-import pandas as pd
+"""Read medalists from Czech Judo Portal result sheets."""
 import re
+from decimal import Decimal
 
-def weight_sort_key(val):
-  val_str = str(val).strip()
+import pandas as pd
 
-  # 1. Assign sign priority: '+' goes last (1), '-' goes first (0)
-  sign_priority = 1 if val_str.startswith("+") else 0
 
-  # 2. Extract the numeric value from the string (e.g., "-30 kg" -> 30)
-  match = re.search(r"\d+", val_str)
-  numeric_val = int(match.group(0)) if match else 0
+# Category headings end in a signed weight, sometimes with a decimal comma.
+WEIGHT = re.compile(r"(?P<sign>[+−-])\s*(?P<value>\d+(?:[.,]\d+)?)\s*kg\s*$", re.I)
+PLACEMENT = re.compile(r"^\s*(\d+)\s*(?:\.\s*(?:místo)?|místo)?\s*$", re.I)
+COLUMNS = ["Age category", "Weight category", "Placement", "Name", "Club"]
 
-  return (sign_priority, numeric_val)
+
+def weight_sort_key(value):
+    match = WEIGHT.search(str(value))
+    if not match:
+        return (0, Decimal(0))
+    return (int(match["sign"] == "+"), Decimal(match["value"].replace(",", ".")))
+
 
 def parse_data(source_file) -> pd.DataFrame:
-    sheets_dict = pd.read_excel(source_file, sheet_name=None, header=None)
-
-    all_parsed_data = []
-
-    for age_category, df_raw in sheets_dict.items():
-        i = 0
-        while i < len(df_raw):
-            row = df_raw.iloc[i]
-            
-            if any(re.search(r"[+-]?\d+\d+ kg", str(val).strip()) for val in row.values):
-                category =  re.split(r"([-+])", str(row.values[0]).strip(), maxsplit=1)
-                weight_cat = (category[1] + category[2]).strip()
-                i += 2
-
-                while i < len(df_raw):
-                    row = df_raw.iloc[i]
-                    if row.isna().all():
-                        break
-
-                    if int(str(row.iloc[0]).split(".")[0]) > 3:
-                        i += 1
-                        continue
-
-                    all_parsed_data.append({
-                        "Age category": re.split(r"[MW]U", age_category)[0].strip(),
-                        "Weight category": weight_cat,
-                        "Placement": row.iloc[0],
-                        "Name": str(row.iloc[2]).strip() + " " + str(row.iloc[3]).strip(),
-                        "Club": row.iloc[4],
-                    })
-                    i+= 1
-            i += 1
-
-    df = pd.DataFrame(all_parsed_data, columns=["Age category", "Weight category", "Placement", "Name", "Club"])
-    df["_weight_sort"] = df["Weight category"].map(weight_sort_key)
-    df.sort_values(by=["Age category", "_weight_sort", "Placement"], inplace=True, ignore_index=True)
-    df.drop(columns=["_weight_sort"], inplace=True)
-    return df
+    sheets = pd.read_excel(source_file, sheet_name=None, header=None)
+    records = []
+    for sheet_name, sheet in sheets.items():
+        age = re.split(r"[MW]U", sheet_name, maxsplit=1)[0].strip()
+        weight = None
+        for row in sheet.itertuples(index=False, name=None):
+            first = str(row[0]).strip()
+            heading = WEIGHT.search(first)
+            if heading:
+                sign = "-" if heading["sign"] == "−" else heading["sign"]
+                weight = f"{sign}{heading['value']} kg"
+                continue
+            if all(pd.isna(cell) for cell in row):
+                weight = None
+                continue
+            placement = PLACEMENT.fullmatch(first)
+            if weight is None or placement is None:
+                continue
+            rank = int(placement[1])
+            if not 1 <= rank <= 3:
+                continue
+            name = " ".join(str(cell).strip() for cell in row[2:4] if pd.notna(cell))
+            records.append((age, weight, f"{rank}. místo", name, row[4]))
+    result = pd.DataFrame(records, columns=COLUMNS)
+    result["_weight_sort"] = result["Weight category"].map(weight_sort_key)
+    result.sort_values(["Age category", "_weight_sort", "Placement"],
+                       inplace=True, ignore_index=True, kind="stable")
+    return result.drop(columns="_weight_sort")
