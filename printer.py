@@ -1,8 +1,9 @@
-"""Create text-only PDFs. Template graphics never enter this renderer."""
+"""Create text-only diplomas and keep a snapshot of each generated batch PDF."""
 import json
-from tempfile import TemporaryDirectory, NamedTemporaryFile
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
@@ -10,6 +11,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from layout import BASE, FIELDS, SAMPLE, diploma_date, font_path, load_layout
+from pdf_history import OUTPUTS, archive, record
+
+TRACKING = Path("printed_categories.json")
 
 
 def new_canvas(destination, layout, title):
@@ -42,10 +46,6 @@ def test_pdf(layout, preset):
     return output.getvalue()
 
 
-TRACKING = Path("printed_categories.json")
-OUTPUTS = ("print_names.pdf", "print_names_first.pdf", "print_names_rest.pdf")
-
-
 def render_group(dataframe, output_file, printCombined, firstPlaceOnly, layout, printed):
     preset = "Winner only" if firstPlaceOnly else "Standard"
     title = "All Competitors" if printCombined else ("Winners" if firstPlaceOnly else "Second Place and Third Place")
@@ -55,7 +55,6 @@ def render_group(dataframe, output_file, printCombined, firstPlaceOnly, layout, 
         key = f"{age} | {weight} | {'Winners' if firstPlaceOnly else 'All'}"
         if key in printed:
             continue
-        print(f"Printing category: {key}")
         for _, row in group.iterrows():
             draw_page(canvas, row, layout, preset)
             count += 1
@@ -74,24 +73,28 @@ def export_batch(dataframe, mode, layout):
     else:
         raise ValueError("Choose combined or split output.")
 
-    printed = set(json.loads(TRACKING.read_text("utf-8"))) if TRACKING.exists() else set()
     output = BASE / "output"
-    output.mkdir(exist_ok=True)
+    # Preserve pre-upgrade files before their standard filenames are reused.
+    with archive(output):
+        pass
     files = []
-    with TemporaryDirectory(dir=output) as directory:
+    with TemporaryDirectory(dir=output) as directory, archive(output) as db:
+        printed = set(json.loads(TRACKING.read_text("utf-8"))) if TRACKING.exists() else set()
         stage = Path(directory)
+        when = datetime.now(timezone.utc)
         for name, rows, combined, winner in groups:
             count = render_group(rows, stage / name, combined, winner, layout, printed)
             if count:
+                record(db, name, count, (stage / name).read_bytes(), when)
                 files.append({"name": name, "count": count})
         for item in files:
             (stage / item["name"]).replace(output / item["name"])
-    if files:
-        with NamedTemporaryFile(dir=TRACKING.parent, delete=False, mode="w", encoding="utf-8") as out:
-            temp = Path(out.name)
-        try:
-            temp.write_text(json.dumps(sorted(printed), ensure_ascii=False, indent=4), "utf-8")
-            temp.replace(TRACKING)
-        finally:
-            temp.unlink(missing_ok=True)
+        if files:
+            with NamedTemporaryFile(dir=TRACKING.parent, delete=False, mode="w", encoding="utf-8") as out:
+                temp = Path(out.name)
+            try:
+                temp.write_text(json.dumps(sorted(printed), ensure_ascii=False, indent=4), "utf-8")
+                temp.replace(TRACKING)
+            finally:
+                temp.unlink(missing_ok=True)
     return files

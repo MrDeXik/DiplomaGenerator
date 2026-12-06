@@ -1,16 +1,18 @@
-"""Serve the local editor and its fixed set of assets on a loopback port."""
+"""Loopback server for the diploma editor and PDF history."""
 import base64
 import json
+import re
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from data_parser import parse_data
 from layout import TEMPLATE, BASE, PRESETS, SAMPLE, font_path, load_layout, save_layout, validate
-from printer import OUTPUTS, TRACKING, export_batch, test_pdf
+from pdf_history import OUTPUTS, archived_pdf, history_page
+from printer import TRACKING, export_batch, test_pdf
 
 
 def run():
@@ -18,6 +20,7 @@ def run():
     page_size = layout["page"].copy()
     action_lock = Lock()
     assets = BASE / "assets"
+    output = BASE / "output"
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, content_type, body=b"", download=None):
@@ -43,11 +46,20 @@ def run():
                 return
             files = {"/": ("text/html; charset=utf-8", assets / "editor.html"),
                      "/editor.css": ("text/css", assets / "editor.css"),
+                     "/history.css": ("text/css", assets / "history.css"),
                      "/editor.js": ("text/javascript", assets / "editor.js"),
                      "/font.ttf": ("font/ttf", font_path())}
             if self.path in files:
                 mime, path = files[self.path]
                 self.reply(200, mime, path.read_bytes())
+            elif self.path == "/history":
+                self.reply(200, "text/html; charset=utf-8", history_page(output))
+            elif re.fullmatch(r"/history/[1-9][0-9]{0,17}", self.path):
+                row = archived_pdf(output, int(self.path.rsplit("/", 1)[1]))
+                if row:
+                    self.reply(200, "application/pdf", row[0])
+                else:
+                    self.reply(404, "text/plain")
             elif self.path in {"/output/" + name for name in OUTPUTS}:
                 path = BASE / self.path.lstrip("/")
                 if path.is_file():
@@ -57,7 +69,7 @@ def run():
             elif self.path == "/state":
                 self.reply(200, "application/json", json.dumps(
                     {"layout": layout, "sample": SAMPLE, "guide": guide is not None,
-                     "outputs": [name for name in OUTPUTS if (BASE / "output" / name).is_file()]}).encode())
+                     "outputs": [name for name in OUTPUTS if (output / name).is_file()]}).encode())
             elif self.path == "/guide.png" and guide:
                 self.reply(200, "image/png", guide)
             else:
