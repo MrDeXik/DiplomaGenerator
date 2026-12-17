@@ -49,6 +49,7 @@
       const result = await post("/category/" + action, JSON.stringify(payload));
       if (action === "remove") {
         message.textContent = label + " removed from tracking.";
+        await refreshWorkbook();
       } else {
         const {files} = await result.json();
         for (const item of files) {

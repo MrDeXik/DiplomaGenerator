@@ -4,6 +4,9 @@ const ns = "http://www.w3.org/2000/svg";
 const pointsPerMm = 72 / 25.4;
 let layout, sample, drag, marker, dirty = false;
 const nodes = new Map();
+const fieldChecks = new Map();
+const selected = new Set();
+const heightLinks = () => layout.height_links[preset()];
 const preset = () => $("preset").value;
 const field = () => $("field").value;
 const fields = () => layout.presets[preset()];
@@ -36,6 +39,7 @@ function draw() {
     node.setAttribute("text-anchor", anchors[f.align]);
     node.setAttribute("font-size", f.size / pointsPerMm);
     node.setAttribute("display", f.visible ? "inline" : "none");
+    node.classList.toggle("selected", selected.has(name));
   }
   const f = fields()[field()];
   marker.setAttribute("cx", f.x);
@@ -53,6 +57,14 @@ function controls() {
   $("eventDate").value = layout.event_date || todayISO();
   $("placementOptions").hidden = field() !== "Placement";
   $("numberOnly").checked = fields().Placement.number_only;
+  for (const [name, input] of fieldChecks) {
+    input.checked = selected.has(name);
+    input.disabled = input.checked && selected.size === 1;
+  }
+  $("linkHeight").disabled = selected.size < 2;
+  $("unlinkHeight").disabled = !heightLinks().some(group => group.some(name => selected.has(name)));
+  const linked = heightLinks().find(group => group.includes(field()));
+  $("linkedFields").textContent = linked ? "Linked height: " + linked.join(", ") : "";
   draw();
 }
 
@@ -61,34 +73,107 @@ function point(event) {
     .matrixTransform($("sheet").getScreenCTM().inverse());
 }
 
+function selectOnly(name) {
+  $("field").value = name;
+  selected.clear();
+  selected.add(name);
+  controls();
+}
+
+function toggleSelection(name) {
+  if (selected.has(name)) {
+    if (selected.size === 1) return;
+    selected.delete(name);
+    if (field() === name) $("field").value = selected.values().next().value;
+  } else {
+    selected.add(name);
+    $("field").value = name;
+  }
+  controls();
+}
+
+function positionsFor(axis) {
+  const names = new Set(selected);
+  if (axis === "y") {
+    for (const group of heightLinks()) {
+      if (group.some(name => selected.has(name))) group.forEach(name => names.add(name));
+    }
+  }
+  return [...names].map(name => [name, fields()[name][axis]]);
+}
+
+function moveFields(axis, positions, delta) {
+  const limit = layout.page[axis === "x" ? "width_mm" : "height_mm"];
+  const values = positions.map(([, position]) => position);
+  const shift = Math.min(limit - Math.max(...values), Math.max(-Math.min(...values), delta));
+  for (const [name, position] of positions) {
+    fields()[name][axis] = Math.min(limit, Math.max(0, position + shift));
+  }
+  return shift !== 0;
+}
+
 function startDrag(event, name) {
   if (event.button !== 0 || drag) return;
-  $("field").value = name;
-  controls();
-  const p = point(event);
-  const f = fields()[name];
-  drag = {id: event.pointerId, dx: f.x - p.x, dy: f.y - p.y};
-  $("sheet").setPointerCapture(event.pointerId);
   event.preventDefault();
+  if (event.shiftKey || event.ctrlKey || event.metaKey) {
+    toggleSelection(name);
+    return;
+  }
+  if (!selected.has(name)) selectOnly(name);
+  else {
+    $("field").value = name;
+    controls();
+  }
+  drag = {
+    id: event.pointerId, origin: point(event),
+    x: positionsFor("x"), y: positionsFor("y"),
+  };
+  $("sheet").setPointerCapture(event.pointerId);
 }
 
 $("sheet").onpointermove = event => {
   if (!drag || event.pointerId !== drag.id) return;
   const p = point(event);
-  const clamp = (n, max) => Math.min(max, Math.max(0, Math.round(n * 100) / 100));
-  const f = fields()[field()];
-  f.x = clamp(p.x + drag.dx, layout.page.width_mm);
-  f.y = clamp(p.y + drag.dy, layout.page.height_mm);
+  const round = value => Math.round(value * 100) / 100;
+  const movedX = moveFields("x", drag.x, round(p.x - drag.origin.x));
+  const movedY = moveFields("y", drag.y, round(p.y - drag.origin.y));
+  controls();
+  if (movedX || movedY) markEdited();
+};
+$("sheet").onlostpointercapture = () => { drag = null; };
+
+$("linkHeight").onclick = () => {
+  const linked = new Set(selected);
+  const otherGroups = heightLinks().filter(group => {
+    if (!group.some(name => selected.has(name))) return true;
+    group.forEach(name => linked.add(name));
+    return false;
+  });
+  const y = fields()[field()].y;
+  for (const name of linked) fields()[name].y = y;
+  layout.height_links[preset()] = [...otherGroups, [...linked]];
   controls();
   markEdited();
 };
-$("sheet").onlostpointercapture = () => { drag = null; };
+
+$("unlinkHeight").onclick = () => {
+  layout.height_links[preset()] = heightLinks()
+    .map(group => group.filter(name => !selected.has(name)))
+    .filter(group => group.length > 1);
+  controls();
+  markEdited();
+};
 
 for (const key of ["x", "y", "size"]) {
   $(key).required = true;
   $(key).oninput = () => {
     if ($(key).checkValidity()) {
-      fields()[field()][key] = $(key).valueAsNumber;
+      const value = $(key).valueAsNumber;
+      if (key === "size") {
+        for (const name of selected) fields()[name].size = value;
+      } else {
+        moveFields(key, positionsFor(key), value - fields()[field()][key]);
+      }
       draw();
       markEdited();
     }
@@ -96,13 +181,16 @@ for (const key of ["x", "y", "size"]) {
   $(key).onchange = () => {
     if (!$(key).checkValidity()) {
       $(key).reportValidity();
-      $(key).value = fields()[field()][key];
     }
+    $(key).value = fields()[field()][key];
   };
 }
 for (const key of ["align", "visible"]) {
   $(key).onchange = () => {
-    fields()[field()][key] = key === "visible" ? $(key).checked : $(key).value;
+    for (const name of selected) {
+      if (key === "visible" && name === "Date") continue;
+      fields()[name][key] = key === "visible" ? $(key).checked : $(key).value;
+    }
     draw();
     markEdited();
   };
@@ -110,8 +198,8 @@ for (const key of ["align", "visible"]) {
 $("includeDate").onchange = () => {
   const enabled = $("includeDate").checked;
   for (const settings of Object.values(layout.presets)) settings.Date.visible = enabled;
-  if (enabled) $("field").value = "Date";
-  controls();
+  if (enabled) selectOnly("Date");
+  else controls();
   markEdited();
 };
 $("eventDate").onchange = () => {
@@ -134,8 +222,8 @@ $("numberOnly").onchange = () => {
   draw();
   markEdited();
 };
-$("field").onchange = controls;
-$("preset").onchange = controls;
+$("field").onchange = () => selectOnly(field());
+$("preset").onchange = () => selectOnly(field());
 
 async function submit(action) {
   if (!layout) return;
@@ -187,6 +275,14 @@ async function openLayout() {
     "Blank guide. To use a template, place diploma_template.pdf beside main.py and restart.";
   for (const [name, value] of Object.entries(sample)) {
     $("field").add(new Option(name, name));
+    const label = document.createElement("label");
+    label.className = "check";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.onchange = () => toggleSelection(name);
+    label.append(input, document.createTextNode(name));
+    $("fieldChecks").append(label);
+    fieldChecks.set(name, input);
     const node = document.createElementNS(ns, "text");
     node.textContent = value;
     node.onpointerdown = e => startDrag(e, name);
@@ -197,12 +293,12 @@ async function openLayout() {
   for (const [attr, value] of Object.entries({r: 0.85, fill: "#087765", "pointer-events": "none"}))
     marker.setAttribute(attr, value);
   $("sheet").append(marker);
-  controls();
+  selectOnly(field());
   showPrevious(data.outputs || []);
-  $("generate").disabled = false;
   status("Layout ready");
+  await refreshWorkbook();
 }
-openLayout().catch(err => status(err.message));
+
 
 async function post(path, body) {
   const res = await fetch(path, {method: "POST", headers: {"X-Diploma-Editor": "1"}, body});
@@ -236,19 +332,79 @@ function workbookData(file) {
   });
 }
 
+let workbookVersion = 0;
+let exporting = false;
+
+function categoryInputs() {
+  return [...$("categoryChecks").querySelectorAll("input")];
+}
+
+function updateGenerateButton() {
+  $("generate").disabled = exporting || !categoryInputs().some(input => input.checked);
+}
+
+async function refreshWorkbook() {
+  if (!layout) return;
+  const version = ++workbookVersion;
+  $("categoryChecks").replaceChildren();
+  $("categoryPicker").hidden = true;
+  updateGenerateButton();
+  $("workbookStatus").textContent = "Reading workbook…";
+  try {
+    const file = $("workbook").files[0];
+    const workbook = file ? await workbookData(file) : null;
+    const response = await post("/workbook/preview", JSON.stringify({workbook, mode: $("mode").value}));
+    const {categories, rows} = await response.json();
+    if (version !== workbookVersion) return;
+    for (const {age, weight, count, printed} of categories) {
+      const label = document.createElement("label");
+      label.className = "check";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = JSON.stringify([age, weight]);
+      input.defaultChecked = !printed;
+      label.append(input, document.createTextNode(
+        `${age} · ${weight} (${count}) · ${printed ? "Printed" : "Pending"}`));
+      $("categoryChecks").append(label);
+    }
+    $("categoryPicker").hidden = !categories.length;
+    $("workbookStatus").textContent = rows ? `${rows} medalists in the workbook.` : "No medalists found.";
+    updateGenerateButton();
+  } catch (error) {
+    if (version === workbookVersion) $("workbookStatus").textContent = error.message;
+  }
+}
+
+$("workbook").onchange = $("mode").onchange = $("refreshWorkbook").onclick = refreshWorkbook;
+$("categoryChecks").onchange = updateGenerateButton;
+for (const [id, checked] of [
+  ["selectNew", input => input.defaultChecked],
+  ["selectAll", () => true],
+  ["selectNone", () => false],
+]) {
+  $(id).onclick = () => {
+    for (const input of categoryInputs()) input.checked = checked(input);
+    updateGenerateButton();
+  };
+}
+
 $("generate").onclick = async () => {
-  $("generate").disabled = true;
-  $("resetHistory").disabled = true;
+  const categories = categoryInputs().filter(input => input.checked).map(input => JSON.parse(input.value));
+  if (exporting || !categories.length) return;
+  exporting = true;
+  updateGenerateButton();
+  const controls = ["workbook", "mode", "categoryPicker", "refreshWorkbook", "resetHistory"];
+  for (const id of controls) $(id).disabled = true;
   $("downloads").replaceChildren();
   $("batchStatus").textContent = "Reading results and generating diplomas…";
   try {
     const file = $("workbook").files[0];
-    const payload = {mode: $("mode").value, layout, workbook: file ? await workbookData(file) : null};
+    const payload = {mode: $("mode").value, layout, categories, workbook: file ? await workbookData(file) : null};
     const res = await post("/batch", JSON.stringify(payload));
     const {files, rows} = await res.json();
     const count = files.reduce((total, item) => total + item.count, 0);
     $("batchStatus").textContent = rows === 0 ? "No medalists found in this workbook." :
-      `${rows} medalists in the workbook. ${count} new diplomas generated.`;
+      `${rows} medalists in the workbook. ${count} diplomas generated.`;
     for (const item of files) {
       $("downloads").append(pdfLinks(item.name, item.name + " (" + item.count + ")"));
     }
@@ -256,8 +412,13 @@ $("generate").onclick = async () => {
       const state = await (await fetch("/state")).json();
       showPrevious(state.outputs);
     }
+    await refreshWorkbook();
   } catch (err) { $("batchStatus").textContent = err.message; }
-  finally { $("generate").disabled = false; $("resetHistory").disabled = false; }
+  finally {
+    exporting = false;
+    for (const id of controls) $(id).disabled = false;
+    updateGenerateButton();
+  }
 };
 
 $("resetHistory").onclick = async () => {
@@ -265,6 +426,7 @@ $("resetHistory").onclick = async () => {
   try {
     const res = await post("/reset-history", "{}");
     $("batchStatus").textContent = await res.text();
+    await refreshWorkbook();
   } catch (err) { $("batchStatus").textContent = err.message; }
 };
 
@@ -299,3 +461,5 @@ $("quit").onclick = async () => {
     document.body.replaceChildren(message);
   } catch (err) { status(err.message); }
 };
+
+openLayout().catch(err => status(err.message));

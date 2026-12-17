@@ -10,6 +10,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
+from data_parser import weight_sort_key
 from layout import BASE, FIELDS, SAMPLE, diploma_date, font_path, load_layout
 from pdf_history import OUTPUTS, archive, record
 
@@ -24,6 +25,10 @@ def new_canvas(destination, layout, title):
     return canvas
 
 
+def placement_number(value):
+    return str(value).split(".", 1)[0].strip()
+
+
 def draw_page(canvas, row, layout, preset):
     for field in FIELDS:
         style = layout["presets"][preset][field]
@@ -33,7 +38,7 @@ def draw_page(canvas, row, layout, preset):
                     "right": canvas.drawRightString}[style["align"]]
             text = diploma_date(layout) if field == "Date" else str(row[field])
             if field == "Placement" and style.get("number_only", False):
-                text = text.strip().split(".", 1)[0].strip() + "."
+                text = placement_number(text) + "."
             draw(style["x"] * mm, (layout["page"]["height_mm"] - style["y"]) * mm, text)
     canvas.showPage()
 
@@ -67,7 +72,7 @@ def export_groups(dataframe, mode):
     if mode == "combined":
         groups = [(OUTPUTS[0], dataframe, True, False)]
     elif mode == "split":
-        first = dataframe["Placement"] == "1. místo"
+        first = dataframe["Placement"].map(placement_number) == "1"
         groups = [(OUTPUTS[1], dataframe[first], False, True),
                   (OUTPUTS[2], dataframe[~first], False, False)]
     else:
@@ -100,8 +105,21 @@ def printed_categories():
         parts = key.rsplit(" | ", 2)
         if len(parts) == 3 and parts[2] in ("All", "Winners"):
             categories.add((parts[0], parts[1]))
-    from data_parser import weight_sort_key
     return sorted(categories, key=lambda pair: (pair[0], weight_sort_key(pair[1]), pair[1]))
+
+
+def workbook_category_status(dataframe, mode):
+    tracked = tracked_keys()
+    pending = set()
+    for _, rows, _, winner in export_groups(dataframe, mode):
+        part = "Winners" if winner else "All"
+        for age, weight in rows[["Age category", "Weight category"]].itertuples(index=False, name=None):
+            if f"{age} | {weight} | {part}" not in tracked:
+                pending.add((age, weight))
+    counts = dataframe.groupby(["Age category", "Weight category"]).size()
+    categories = sorted(counts.index, key=lambda pair: (pair[0], weight_sort_key(pair[1]), pair[1]))
+    return [{"age": age, "weight": weight, "count": int(counts[age, weight]),
+             "printed": (age, weight) not in pending} for age, weight in categories]
 
 
 def remove_category(age, weight):
@@ -136,15 +154,27 @@ def recreate_category(dataframe, mode, layout, age, weight):
     return files
 
 
-def export_batch(dataframe, mode, layout):
+def export_batch(dataframe, mode, layout, categories=None):
+    if categories is not None:
+        selected = {tuple(pair) for pair in categories}
+        category_index = dataframe.set_index(["Age category", "Weight category"]).index
+        if not selected.issubset(category_index):
+            raise ValueError("Selected categories changed. Refresh the workbook category list.")
+        dataframe = dataframe.loc[category_index.isin(selected)]
     groups = export_groups(dataframe, mode)
+    if categories == []:
+        return []
     output = BASE / "output"
     # Preserve pre-upgrade files before their standard filenames are reused.
     with archive(output):
         pass
     files = []
     with TemporaryDirectory(dir=output) as directory, archive(output) as db:
-        printed = tracked_keys()
+        previous = tracked_keys()
+        printed = previous.copy()
+        if categories is not None:
+            for age, weight in selected:
+                printed.difference_update(category_keys(age, weight))
         stage = Path(directory)
         when = datetime.now(timezone.utc)
         for name, rows, combined, winner in groups:
@@ -155,5 +185,5 @@ def export_batch(dataframe, mode, layout):
         for item in files:
             (stage / item["name"]).replace(output / item["name"])
         if files:
-            write_tracking(printed)
+            write_tracking(previous | printed)
     return files

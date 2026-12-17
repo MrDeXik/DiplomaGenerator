@@ -24,3 +24,9 @@ a{color:#126759;font-weight:600}
 .batch{margin:0 auto 32px;width:92%;max-width:1380px;padding:22px;background:white;border:1px solid #cdd4d1;border-radius:10px}
 .batch label{max-width:580px}.batch .actions{flex-wrap:wrap}
 #downloads p{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+
+#fieldSelection{border:1px solid #cdd4d1;border-radius:6px;margin:12px 0}
+#fieldSelection .actions{flex-wrap:wrap}
+#fieldChecks label{margin:4px 0}
+#linkedFields:empty{display:none}
+#texts text.selected{fill:#087765;text-decoration:underline}

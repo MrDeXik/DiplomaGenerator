@@ -43,7 +43,8 @@ def defaults():
                            for field, spec in zip(FIELDS, values)}
         presets[preset]["Date"] = date_field(210, 297)
         presets[preset]["Placement"]["number_only"] = False
-    return {"event_date": None, "page": {"width_mm": 210, "height_mm": 297}, "presets": presets}
+    return {"event_date": None, "page": {"width_mm": 210, "height_mm": 297}, "presets": presets,
+            "height_links": {preset: [] for preset in PRESETS}}
 
 
 def number(value):
@@ -59,7 +60,21 @@ def validate(layout):
         value = layout.setdefault("event_date", None)
         if value is not None and (not isinstance(value, str) or date.fromisoformat(value).isoformat() != value):
             raise ValueError("Choose a valid calendar date.")
+        height_links = layout.setdefault("height_links", {})
+        if not isinstance(height_links, dict):
+            raise ValueError("Invalid height links.")
         for preset in PRESETS:
+            groups = height_links.setdefault(preset, [])
+            linked = set()
+            if not isinstance(groups, list):
+                raise ValueError(f"Invalid height links for {preset}.")
+            for group in groups:
+                if (not isinstance(group, list) or len(group) < 2 or any(
+                        not isinstance(name, str) or name not in FIELDS for name in group)):
+                    raise ValueError(f"Invalid height link group for {preset}.")
+                if len(set(group)) != len(group) or linked.intersection(group):
+                    raise ValueError(f"Overlapping height links for {preset}.")
+                linked.update(group)
             layout["presets"][preset].setdefault("Date", date_field(w, h))
             for field in FIELDS:
                 item = layout["presets"][preset][field]
@@ -71,6 +86,9 @@ def validate(layout):
                         item["align"] in ("left", "center", "right") and
                         type(item["visible"]) is bool):
                     raise ValueError(f"Invalid field settings for {preset}, {field}.")
+            for group in groups:
+                if len({layout["presets"][preset][name]["y"] for name in group}) != 1:
+                    raise ValueError(f"Linked fields must share the same height in {preset}.")
     except (TypeError, KeyError) as exc:
         raise ValueError("Incomplete layout settings.") from exc
     return layout

@@ -12,7 +12,8 @@ from threading import Lock
 from data_parser import parse_data
 from layout import TEMPLATE, BASE, PRESETS, SAMPLE, font_path, load_layout, save_layout, validate
 from pdf_history import OUTPUTS, archived_pdf, history_page
-from printer import printed_categories, remove_category, recreate_category, TRACKING, export_batch, test_pdf
+from printer import (TRACKING, export_batch, printed_categories, recreate_category,
+                     remove_category, test_pdf, workbook_category_status)
 
 
 def run():
@@ -90,7 +91,7 @@ def run():
             nonlocal layout, guide, page_size
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                limit = 90_000_000 if self.path in ("/batch", "/template", "/category/recreate") else 65536
+                limit = 90_000_000 if self.path in ("/batch", "/template", "/category/recreate", "/workbook/preview") else 65536
                 if not 0 < length <= limit:
                     raise ValueError("Invalid request length.")
                 body = self.rfile.read(length)
@@ -117,20 +118,35 @@ def run():
                     if self.path == "/category/remove":
                         remove_category(age, weight)
                         return self.reply(200, "text/plain", b"Category removed from tracking.")
-                draft = validate(data["layout"])
-                if draft["page"] != page_size:
-                    raise ValueError("Page dimensions changed. Reopen the editor.")
-                if self.path in ("/batch", "/category/recreate"):
+                if self.path in ("/batch", "/category/recreate", "/workbook/preview"):
                     source = BASE / "export.xlsx"
                     if data.get("workbook") is not None:
                         source = BytesIO(base64.b64decode(data["workbook"], validate=True))
                     elif not source.is_file():
                         raise ValueError("Choose a results workbook or put export.xlsx beside main.py.")
                     rows = parse_data(source)
+                    if self.path == "/workbook/preview":
+                        categories = workbook_category_status(rows, data["mode"])
+                        return self.reply(200, "application/json", json.dumps({
+                            "rows": len(rows), "categories": categories,
+                        }).encode())
+                draft = validate(data["layout"])
+                if draft["page"] != page_size:
+                    raise ValueError("Page dimensions changed. Reopen the editor.")
+                if self.path in ("/batch", "/category/recreate"):
                     if self.path == "/category/recreate":
                         files = recreate_category(rows, data["mode"], draft, age, weight)
                     else:
-                        files = export_batch(rows, data["mode"], draft)
+                        categories = data.get("categories")
+                        if categories is not None and (
+                            not isinstance(categories, list) or not all(
+                                isinstance(pair, list) and len(pair) == 2
+                                and all(isinstance(part, str) for part in pair)
+                                for pair in categories
+                            )
+                        ):
+                            raise ValueError("Choose valid workbook categories.")
+                        files = export_batch(rows, data["mode"], draft, categories)
                     self.reply(200, "application/json", json.dumps({"rows": len(rows), "files": files}).encode())
                 elif self.path == "/save":
                     save_layout(draft)
