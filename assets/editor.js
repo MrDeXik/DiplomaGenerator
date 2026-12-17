@@ -37,6 +37,7 @@ function draw() {
     node.setAttribute("x", f.x);
     node.setAttribute("y", f.y);
     node.setAttribute("text-anchor", anchors[f.align]);
+    node.setAttribute("font-family", f.font);
     node.setAttribute("font-size", f.size / pointsPerMm);
     node.setAttribute("display", f.visible ? "inline" : "none");
     node.classList.toggle("selected", selected.has(name));
@@ -45,11 +46,25 @@ function draw() {
   marker.setAttribute("cx", f.x);
   marker.setAttribute("cy", f.y);
   marker.setAttribute("display", f.visible ? "inline" : "none");
+  drawResizeHandle(f.visible);
+}
+
+function drawResizeHandle(visible) {
+  const box = $("resizeBox");
+  const handle = $("resizeHandle");
+  box.style.display = handle.style.display = visible ? "inline" : "none";
+  if (!visible) return;
+  const {x, y, width, height} = nodes.get(field()).getBBox();
+  const {width_mm: pageWidth, height_mm: pageHeight} = layout.page;
+  const handleSize = handle.width.baseVal.value;
+  for (const [key, value] of Object.entries({x, y, width, height})) box.setAttribute(key, value);
+  handle.setAttribute("x", Math.max(0, Math.min(pageWidth - handleSize, x + width - handleSize / 2)));
+  handle.setAttribute("y", Math.max(0, Math.min(pageHeight - handleSize, y - handleSize / 2)));
 }
 
 function controls() {
   const f = fields()[field()];
-  for (const key of ["x", "y", "size", "align"]) $(key).value = f[key];
+  for (const key of ["x", "y", "size", "align", "font"]) $(key).value = f[key];
   $("visible").checked = f.visible;
   $("fieldVisibility").hidden = field() === "Date";
   $("includeDate").checked = fields().Date.visible;
@@ -131,9 +146,42 @@ function startDrag(event, name) {
   $("sheet").setPointerCapture(event.pointerId);
 }
 
+$("resizeHandle").onpointerdown = event => {
+  if (event.button !== 0 || drag) return;
+  event.preventDefault();
+  const {x, y, width, height} = nodes.get(field()).getBBox();
+  const active = fields()[field()];
+  const corner = {x: x + width - active.x, y: y - active.y};
+  const sizes = [...selected].map(name => [name, fields()[name].size]);
+  drag = {id: event.pointerId, origin: point(event), corner, sizes};
+  $("sheet").setPointerCapture(event.pointerId);
+};
+
+function resizeFields(gesture, point) {
+  const {origin, corner, sizes} = gesture;
+  const lengthSquared = corner.x ** 2 + corner.y ** 2;
+  if (!lengthSquared) return;
+  const projected = ((point.x - origin.x) * corner.x + (point.y - origin.y) * corner.y) / lengthSquared;
+  const values = sizes.map(([, size]) => size);
+  const factor = Math.min(1000 / Math.max(...values), Math.max(0.01 / Math.min(...values), 1 + projected));
+  let changed = false;
+  for (const [name, initial] of sizes) {
+    const size = Math.max(0.01, Math.min(1000, Math.round(initial * factor * 100) / 100));
+    changed ||= fields()[name].size !== size;
+    fields()[name].size = size;
+  }
+  $("size").value = fields()[field()].size;
+  draw();
+  if (changed) markEdited();
+}
+
 $("sheet").onpointermove = event => {
   if (!drag || event.pointerId !== drag.id) return;
   const p = point(event);
+  if (drag.sizes) {
+    resizeFields(drag, p);
+    return;
+  }
   const round = value => Math.round(value * 100) / 100;
   const movedX = moveFields("x", drag.x, round(p.x - drag.origin.x));
   const movedY = moveFields("y", drag.y, round(p.y - drag.origin.y));
@@ -185,7 +233,7 @@ for (const key of ["x", "y", "size"]) {
     $(key).value = fields()[field()][key];
   };
 }
-for (const key of ["align", "visible"]) {
+for (const key of ["align", "visible", "font"]) {
   $(key).onchange = () => {
     for (const name of selected) {
       if (key === "visible" && name === "Date") continue;
@@ -260,6 +308,11 @@ async function openLayout() {
   const data = await res.json();
   layout = data.layout;
   sample = data.sample;
+  for (const [key, label] of Object.entries(data.fonts)) {
+    $("font").add(new Option(label, key));
+    document.fonts.add(new FontFace(key, `url(/fonts/${key}.ttf)`));
+  }
+  document.fonts.addEventListener("loadingdone", draw);
   const {width_mm: w, height_mm: h} = layout.page;
   $("sheet").setAttribute("viewBox", `0 0 ${w} ${h}`);
   $("sheet").style.maxWidth = `${74 * w / h}vh`;

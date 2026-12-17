@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from data_parser import parse_data
-from layout import TEMPLATE, BASE, PRESETS, SAMPLE, font_path, load_layout, save_layout, validate
+from layout import TEMPLATE, BASE, DEFAULT_FONT, FONTS, PRESETS, SAMPLE, font_path, load_layout, save_layout, validate
 from pdf_history import OUTPUTS, archived_pdf, history_page
 from printer import (TRACKING, export_batch, printed_categories, recreate_category,
                      remove_category, test_pdf, workbook_category_status)
@@ -51,6 +51,7 @@ def run():
                      "/categories.js": ("text/javascript", assets / "categories.js"),
                      "/editor.js": ("text/javascript", assets / "editor.js"),
                      "/font.ttf": ("font/ttf", font_path())}
+            files.update({f"/fonts/{font}.ttf": ("font/ttf", font_path(font)) for font in FONTS})
             if self.path in files:
                 mime, path = files[self.path]
                 self.reply(200, mime, path.read_bytes())
@@ -73,6 +74,9 @@ def run():
             elif self.path == "/state":
                 self.reply(200, "application/json", json.dumps(
                     {"layout": layout, "sample": SAMPLE, "guide": guide is not None,
+                     "fonts": {key: ("Arial Bold" if key == DEFAULT_FONT and
+                                     font_path(key).name == "arialbd.ttf" else label)
+                               for key, (label, _) in FONTS.items()},
                      "outputs": [name for name in OUTPUTS if (output / name).is_file()]}).encode())
             elif self.path == "/guide.png" and guide:
                 self.reply(200, "image/png", guide)

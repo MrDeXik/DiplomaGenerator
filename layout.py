@@ -13,6 +13,13 @@ BASE = Path(__file__).resolve().parent
 SETTINGS = BASE / "layout.json"
 TEMPLATE = BASE / "diploma_template.pdf"
 FIELDS = ("Name", "Placement", "Age category", "Weight category", "Date")
+FONTS = {
+    "sans-bold": ("Liberation Sans Bold", "LiberationSans-Bold.ttf"),
+    "sans-regular": ("Liberation Sans Regular", "LiberationSans-Regular.ttf"),
+    "serif-bold": ("Liberation Serif Bold", "LiberationSerif-Bold.ttf"),
+    "mono-bold": ("Liberation Mono Bold", "LiberationMono-Bold.ttf"),
+}
+DEFAULT_FONT = "sans-bold"
 PRESETS = ("Standard", "Winner only")
 SAMPLE = dict(zip(FIELDS, ("Kateřina Eliška Dvořáková", "1. místo", "Starší žákyně", "−52 kg", "")))
 
@@ -27,9 +34,9 @@ def date_field(width, height):
     return {"x": width / 2, "y": height * 0.94, "size": 16, "align": "center", "visible": False}
 
 
-def font_path():
+def font_path(font=DEFAULT_FONT):
     arial = BASE / "arialbd.ttf"
-    return arial if arial.is_file() else BASE / "assets" / "LiberationSans-Bold.ttf"
+    return arial if font == DEFAULT_FONT and arial.is_file() else BASE / "assets" / FONTS[font][1]
 
 
 def defaults():
@@ -80,6 +87,9 @@ def validate(layout):
                 item = layout["presets"][preset][field]
                 if field == "Placement" and type(item.setdefault("number_only", False)) is not bool:
                     raise ValueError(f"Invalid placement format for {preset}.")
+                font = item.setdefault("font", DEFAULT_FONT)
+                if not isinstance(font, str) or font not in FONTS:
+                    raise ValueError(f"Invalid font for {preset}, {field}.")
                 if not (number(item["x"]) and 0 <= item["x"] <= w and
                         number(item["y"]) and 0 <= item["y"] <= h and
                         number(item["size"]) and 0 < item["size"] <= 1000 and

@@ -11,14 +11,18 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from data_parser import weight_sort_key
-from layout import BASE, FIELDS, SAMPLE, diploma_date, font_path, load_layout
+from layout import BASE, DEFAULT_FONT, FIELDS, FONTS, SAMPLE, diploma_date, font_path, load_layout
 from pdf_history import OUTPUTS, archive, record
 
 TRACKING = Path("printed_categories.json")
 
 
 def new_canvas(destination, layout, title):
-    pdfmetrics.registerFont(TTFont("DiplomaBold", str(font_path())))
+    used_fonts = {style.get("font", DEFAULT_FONT) for fields in layout["presets"].values()
+                  for style in fields.values() if style["visible"]}
+    for font in used_fonts:
+        if font not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(font, str(font_path(font))))
     page = layout["page"]
     canvas = Canvas(destination, pagesize=(page["width_mm"] * mm, page["height_mm"] * mm))
     canvas.setTitle(title)
@@ -33,7 +37,7 @@ def draw_page(canvas, row, layout, preset):
     for field in FIELDS:
         style = layout["presets"][preset][field]
         if style["visible"]:
-            canvas.setFont("DiplomaBold", style["size"])
+            canvas.setFont(style.get("font", DEFAULT_FONT), style["size"])
             draw = {"center": canvas.drawCentredString, "left": canvas.drawString,
                     "right": canvas.drawRightString}[style["align"]]
             text = diploma_date(layout) if field == "Date" else str(row[field])

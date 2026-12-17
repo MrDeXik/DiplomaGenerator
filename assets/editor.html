@@ -5,7 +5,8 @@
 <nav aria-label="Workspace"><a href="#layout">Layout</a><a href="#batch">Batch export</a><a href="#categories">Printed categories</a><a href="/history" target="_blank" rel="noopener">PDF history</a></nav>
 <main id="layout"><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
 <div class="desk"><svg xmlns="http://www.w3.org/2000/svg" id="sheet" aria-label="Diploma preview with draggable sample text">
-<image id="guide" preserveAspectRatio="none"/><g id="texts"></g></svg></div>
+<image id="guide" preserveAspectRatio="none"/><g id="texts"></g><rect id="resizeBox" aria-hidden="true"/>
+<rect id="resizeHandle" width="3" height="3" rx=".4" aria-hidden="true"><title>Drag to resize selected text</title></rect></svg></div>
 <p id="guideNote"></p><label>Choose template PDF<input type="file" id="templateFile" accept=".pdf,application/pdf"></label></section>
 <aside><h2>Layout settings</h2><label>Preset<select id="preset"><option>Standard</option><option>Winner only</option></select></label>
 <label class="check"><input type="checkbox" id="includeDate"> Include date on all diplomas</label>
@@ -19,9 +20,10 @@
 <div id="placementOptions" hidden><label class="check"><input type="checkbox" id="numberOnly"> Omit “místo” (1., 2., 3.)</label></div>
 <div class="pair"><label>X from left (mm)<input type="number" id="x" min="0" step="any"></label>
 <label>Y from top (mm)<input type="number" id="y" min="0" step="any"></label></div>
+<label>Font<select id="font"></select></label>
 <label>Font size (pt)<input type="number" id="size" min="0.01" max="1000" step="any"></label>
 <label>Alignment<select id="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
-<p>Shift-click text or use the checkboxes to select multiple fields. Drag or edit X and Y to move the selection together. Link height aligns selected fields to the active field’s baseline.</p>
+<p>Shift-click text or use the checkboxes to select multiple fields. Drag or edit X and Y to move the selection together. Drag the corner to scale the selection’s font sizes. Link height aligns selected fields to the active field’s baseline.</p>
 <div role="status" aria-live="polite" id="status">Opening layout…</div></aside></main>
 <section id="batch" class="batch"><h2>Batch export</h2>
 <label>Results workbook<input id="workbook" type="file" accept=".xlsx"></label>
