@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diploma Generator</title><link rel="stylesheet" href="/editor.css"><script src="/editor.js" defer></script><script src="/categories.js" defer></script></head>
+<body><header><h1>Diploma Generator</h1><div class="actions"><button id="test">Download test PDF</button><button class="primary" id="save">Save layout</button><button id="quit">Quit application</button></div></header>
+<nav aria-label="Workspace"><a href="#layout">Layout</a><a href="#batch">Batch export</a><a href="#categories">Printed categories</a><a href="/history" target="_blank" rel="noopener">PDF history</a></nav>
+<main id="layout"><section class="workspace"><div class="caption"><h2>Paper preview</h2><span id="paper"></span></div>
+<div class="desk"><svg xmlns="http://www.w3.org/2000/svg" id="sheet" aria-label="Diploma preview with draggable sample text">
+<image id="guide" preserveAspectRatio="none"/><g id="texts"></g><rect id="resizeBox" aria-hidden="true"/>
+<rect id="resizeHandle" width="3" height="3" rx=".4" aria-hidden="true"><title>Drag to resize selected text</title></rect></svg></div>
+<p id="guideNote"></p><label>Choose template PDF<input type="file" id="templateFile" accept=".pdf,application/pdf"></label></section>
+<aside><h2>Layout settings</h2><label>Preset<select id="preset"><option>Standard</option><option>Winner only</option></select></label>
+<label class="check"><input type="checkbox" id="includeDate"> Include date on all diplomas</label>
+<div id="dateOptions" hidden><label>Tournament date<input id="eventDate" type="date" max="9999-12-31"></label><button type="button" id="today">Use today</button></div>
+<hr><label>Active field<select id="field"></select></label>
+<fieldset id="fieldSelection"><legend>Selected fields</legend><div id="fieldChecks"></div>
+<div class="actions"><button type="button" id="linkHeight" disabled>Link height</button>
+<button type="button" id="unlinkHeight" disabled>Unlink selected</button></div>
+<p id="linkedFields"></p></fieldset>
+<div id="fieldVisibility"><label class="check"><input type="checkbox" id="visible"> Show on diploma</label></div>
+<div id="placementOptions" hidden><label class="check"><input type="checkbox" id="numberOnly"> Omit “místo” (1., 2., 3.)</label></div>
+<div class="pair"><label>X from left (mm)<input type="number" id="x" min="0" step="any"></label>
+<label>Y from top (mm)<input type="number" id="y" min="0" step="any"></label></div>
+<label>Font<select id="font"></select></label>
+<label>Font size (pt)<input type="number" id="size" min="0.01" max="1000" step="any"></label>
+<label>Alignment<select id="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+<p>Shift-click text or use the checkboxes to select multiple fields. Drag or edit X and Y to move the selection together. Drag the corner to scale the selection’s font sizes. Link height aligns selected fields to the active field’s baseline.</p>
+<div role="status" aria-live="polite" id="status">Opening layout…</div></aside></main>
+<section id="batch" class="batch"><h2>Batch export</h2>
+<label>Results workbook<input id="workbook" type="file" accept=".xlsx"></label>
+<p>Choose a Czech Judo Portal workbook, or leave this empty to use export.xlsx from the project folder.</p>
+<label>PDF output<select id="mode"><option value="combined">Combined · Standard for all medalists</option><option value="split">Split · Winner only for first place, Standard for the rest</option></select></label>
+<fieldset id="categoryPicker" hidden>
+<legend>Categories in workbook</legend>
+<p>Categories with pending diplomas are selected by default. Selecting a printed category reprints it.</p>
+<div class="actions"><button type="button" id="selectNew">Select pending</button>
+<button type="button" id="selectAll">Select all</button>
+<button type="button" id="selectNone">Select none</button></div>
+<div id="categoryChecks"></div></fieldset>
+<p id="workbookStatus" role="status"></p><button type="button" id="refreshWorkbook">Refresh workbook</button>
+<div class="actions"><button class="primary" id="generate" disabled>Generate diplomas</button><button id="resetHistory">Reset printed categories…</button></div>
+<p id="batchStatus" role="status" aria-live="polite"></p><div id="downloads"></div><details><summary>Latest output files</summary><div id="previous"></div></details>
+<p><a href="/history" target="_blank" rel="noopener">View PDF history and diploma counts</a></p></section>
+<section class="batch" id="categories"><h2>Printed categories</h2>
+<p>Recreate uses the workbook, output mode and layout selected above. Removing a category makes it eligible for the next batch.</p>
+<button id="reloadCategories">Refresh categories</button><div id="categoryList"></div>
+<p role="status" id="categoryStatus"></p><div id="categoryFiles"></div></section></body></html>

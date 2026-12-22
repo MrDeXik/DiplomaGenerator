@@ -1,0 +1,6 @@
+.batch{overflow-x:auto}
+table{width:100%;margin-top:16px;border-collapse:collapse}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid #d5ded8}
+th{background:#edf1ee}
+td:nth-child(3){font-variant-numeric:tabular-nums}
+td a{white-space:nowrap}

@@ -1,7 +1,24 @@
-*.xlsx
-*.json
-*.exe
-output/
-.vscode/
-.venv/
+# Local Python environment, editor files and caches
+/.venv/
+/.vscode/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Windows build work, generated PyInstaller spec and release archives
+/build/
+/dist/
+/release/
+/DiplomaGenerator.spec
+/DiplomaGenerator.exe
+/DiplomaGenerator-Windows-x64.zip
+
+# Local competition inputs, settings, PDFs and logs
+*.xlsx
+/diploma_template.pdf
+/arialbd.ttf
+/layout.json
+/printed_categories.json
+/output/
+/test-diploma*.pdf
+/DiplomaGenerator.log
